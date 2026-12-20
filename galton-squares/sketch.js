@@ -24,6 +24,7 @@ new p5(function(p) {
 
   let W = 0, H = 0, S = 0, ox = 0, oy = 0, pegR = 0, puckR = 0, slotTop = 0, bottom = 0;
   let fctx;
+  let tris = [];
   let pegs = [], pucks = [], drops = new Map();
   let slotCounts = new Array(SLOTS).fill(0), slotFlash = new Array(SLOTS).fill(0);
   let dropCount = 0, hits = 0, maxHits = 0, autoT = 0;
@@ -70,6 +71,17 @@ new p5(function(p) {
           count: o ? o.count : 0, ci: o ? o.ci : 0, pop: 0 });
         id++;
       }
+    }
+
+    // Wall triangles: on each 9-peg row the edge peg sits closer to the wall than a puck
+    // is wide, so a puck could wedge between the wall and the peg. A small triangle on
+    // the wall, just above the peg, steers pucks inward: they slide off its tip onto
+    // the top of the peg (still a hit) and roll back into the board.
+    tris = [];
+    for (let r = 0; r < ROWS; r += 2) {
+      const y = y0 + r * dy;
+      tris.push([[0, y - S * 0.75], [S * 0.45, y - S * 0.35], [0, y - S * 0.05]]);
+      tris.push([[W, y - S * 0.75], [W - S * 0.45, y - S * 0.35], [W, y - S * 0.05]]);
     }
     pucks = [];
   }
@@ -135,6 +147,12 @@ new p5(function(p) {
     return Math.abs(vn);
   }
 
+  function collideSeg(pk, x1, y1, x2, y2, e) {
+    const vx = x2 - x1, vy = y2 - y1;
+    const t = clamp(((pk.x - x1) * vx + (pk.y - y1) * vy) / (vx * vx + vy * vy), 0, 1);
+    collide(pk, x1 + t * vx, y1 + t * vy, puckR, e);
+  }
+
   function step(dt) {
     const g = S * 28, vmax = S * 16, rr = puckR + pegR;
     for (const pk of pucks) {
@@ -145,6 +163,11 @@ new p5(function(p) {
       pk.x += pk.vx * dt; pk.y += pk.vy * dt;
       if (pk.x < puckR) { pk.x = puckR; pk.vx = Math.abs(pk.vx) * 0.5; }
       if (pk.x > W - puckR) { pk.x = W - puckR; pk.vx = -Math.abs(pk.vx) * 0.5; }
+      for (const [a, b, c] of tris) {
+        if (Math.abs(pk.y - b[1]) > S * 0.4 + puckR) continue;
+        collideSeg(pk, a[0], a[1], b[0], b[1], 0.4);
+        collideSeg(pk, b[0], b[1], c[0], c[1], 0.4);
+      }
 
       for (const q of pegs) {
         if (Math.abs(pk.y - q.y) > rr + 2) {
@@ -203,6 +226,13 @@ new p5(function(p) {
       fctx.lineWidth = Math.max(1, S * 0.018);
       fctx.strokeRect(q.x - side / 2, q.y - side / 2, side, side);
       q.pop *= 0.88;
+    }
+
+    fctx.fillStyle = 'rgba(239,233,255,.1)';
+    fctx.strokeStyle = 'rgba(239,233,255,.3)'; fctx.lineWidth = 1.5;
+    for (const [a, b, c] of tris) {
+      fctx.beginPath(); fctx.moveTo(a[0], a[1]); fctx.lineTo(b[0], b[1]); fctx.lineTo(c[0], c[1]);
+      fctx.closePath(); fctx.fill(); fctx.stroke();
     }
 
     fctx.strokeStyle = 'rgba(239,233,255,.2)'; fctx.lineWidth = 2;
