@@ -24,7 +24,7 @@ new p5(function(p) {
 
   let W = 0, H = 0, S = 0, ox = 0, oy = 0, pegR = 0, puckR = 0, slotTop = 0, bottom = 0;
   let fctx;
-  let tris = [];
+  let tris = [], TRI_TIP = 0, TRI_Y = 0, TRI_TOP = 0, TRI_BOT = 0;
   let pegs = [], pucks = [], drops = new Map();
   let slotCounts = new Array(SLOTS).fill(0), slotFlash = new Array(SLOTS).fill(0);
   let dropCount = 0, hits = 0, maxHits = 0, autoT = 0;
@@ -59,6 +59,9 @@ new p5(function(p) {
     S = W / 9; H = Math.round(W * ratio);
     ox = Math.round((p.width - W) / 2); oy = Math.round((p.height - H) / 2);
     pegR = S * 0.08; puckR = S * 0.28;
+    // Wall triangle above each 9-peg-row edge peg: narrow enough that pucks falling
+    // from above still reach the peg, wide enough that none can wedge beside it.
+    TRI_TIP = S * 0.22; TRI_Y = S * 0.3; TRI_TOP = S * 0.65; TRI_BOT = 0;
     const y0 = S, dy = S * 0.9;
     slotTop = y0 + (ROWS - 1) * dy + S * 0.7; bottom = H - 3;
 
@@ -80,8 +83,8 @@ new p5(function(p) {
     tris = [];
     for (let r = 0; r < ROWS; r += 2) {
       const y = y0 + r * dy;
-      tris.push([[0, y - S * 0.75], [S * 0.45, y - S * 0.35], [0, y - S * 0.05]]);
-      tris.push([[W, y - S * 0.75], [W - S * 0.45, y - S * 0.35], [W, y - S * 0.05]]);
+      tris.push([[0, y - TRI_TOP], [TRI_TIP, y - TRI_Y], [0, y - TRI_BOT]]);
+      tris.push([[W, y - TRI_TOP], [W - TRI_TIP, y - TRI_Y], [W, y - TRI_BOT]]);
     }
     pucks = [];
   }
